@@ -18,7 +18,7 @@ dialog p{margin:10px 0 16px;color:#ddd6fe;white-space:pre-line}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 #mission{top:62px;left:10px;max-width:70vw}#bar{position:fixed;right:10px;bottom:80px;display:flex;flex-direction:column;gap:8px}
 #make{display:grid;gap:10px;margin-bottom:16px}#make input,#make select{font:inherit;width:100%;padding:8px;border-radius:10px}
-#touchPad,#touchExplore{display:none}
+#joyZone,#touchExplore{display:none}
 [hidden]{display:none!important}
 @media (max-width:760px),(pointer:coarse){
  html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -31,9 +31,12 @@ dialog p{margin:10px 0 16px;color:#ddd6fe;white-space:pre-line}
  #land{bottom:calc(10px + env(safe-area-inset-bottom));padding:9px 12px;font-size:13px}
  dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px;overflow:auto}
  dialog p{font-size:14px}
- #touchPad{display:grid;position:fixed;left:10px;bottom:calc(8px + env(safe-area-inset-bottom));width:132px;height:132px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);z-index:5}
- #touchPad button,#touchExplore{touch-action:none;-webkit-tap-highlight-color:transparent;border:1px solid #c4b5fd66;background:#140a2bcc;border-radius:50%;font-size:18px;color:#fff;width:44px;height:44px;padding:0}
- #touchPad .up{grid-column:2;grid-row:1}#touchPad .left{grid-column:1;grid-row:2}#touchPad .down{grid-column:2;grid-row:3}#touchPad .right{grid-column:3;grid-row:2}
+ #joyZone{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);display:block;position:fixed;left:0;bottom:env(safe-area-inset-bottom,0px);width:62vw;height:58vh;z-index:5;touch-action:none}
+ #joystick{position:absolute;width:136px;height:136px;border:2px solid #c4b5fd88;border-radius:50%;background:#140a2b88;box-shadow:inset 0 0 0 9px #a78bfa1c;touch-action:none;opacity:0;transition:opacity .12s}
+ #joystick.active{opacity:1}
+ #joystick::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:50%;background:#c4b5fd66;transform:translate(-50%,-50%)}
+ #joyStick{position:absolute;left:50%;top:50%;width:58px;height:58px;border:2px solid #ddd6feaa;border-radius:50%;background:linear-gradient(145deg,#8b5cf6e8,#4c1d95e8);box-shadow:0 3px 12px #0008;transform:translate(-50%,-50%);pointer-events:none}
+ #touchExplore{touch-action:none;-webkit-tap-highlight-color:transparent;border:1px solid #c4b5fd66;background:#140a2bcc;border-radius:50%;color:#fff}
  #touchExplore{display:block;position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px;font-size:14px;z-index:5}
  .row{gap:6px}.row .btn,.row button{flex:1 1 auto;padding:9px 12px;text-align:center}
 }
@@ -52,12 +55,7 @@ dialog p{margin:10px 0 16px;color:#ddd6fe;white-space:pre-line}
 <button id="land" hidden></button>
 <div class="hud" id="mission"></div>
 <div id="bar"><button id="car">🚗 Drive (F)</button><button id="snd">🔊 Music (M)</button><button id="hire">🤝 Connect</button></div>
-<div id="touchPad" aria-label="Touch movement controls">
-<button class="up" data-dir="w" aria-label="Move up">▲</button>
-<button class="left" data-dir="a" aria-label="Move left">◀</button>
-<button class="down" data-dir="s" aria-label="Move down">▼</button>
-<button class="right" data-dir="d" aria-label="Move right">▶</button>
-</div>
+<div id="joyZone" aria-label="Touch joystick area"><div id="joystick" role="application" aria-label="Drag joystick to move"><div id="joyStick"></div></div></div>
 <button id="touchExplore" aria-label="Explore nearby place">E</button>
 <dialog id="box"><h2 id="t"></h2><p id="d"></p><div id="make" hidden>
 <label>Your name<input id="nm" maxlength="14" placeholder="Explorer"></label>
@@ -90,24 +88,48 @@ function onLand(a,b){return islands.some(([p,q,w,h])=>((a-p)/w)**2+((b-q)/h)**2<
 while(orbs.length<20){const a=150+rnd()*(W-300),b=150+rnd()*(H-300);if(onLand(a,b))orbs.push({x:a,y:b,got:false})}
 let driving=false,hero='Explorer';
 const me={x:520,y:560,a:0},keys={};let target=null,near=null,score=0,start=0,last=0,won=false;
+const joystick={active:false,pointerId:null,x:0,y:0};
 addEventListener('keydown',e=>{if($('box').open)return;keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key.toLowerCase()==='e'&&near)show(near)});
 addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
 addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
-document.querySelectorAll('#touchPad button').forEach(button=>{
- const dir=button.dataset.dir;
- const press=e=>{e.preventDefault();target=null;keys[dir]=1};
- button.addEventListener('pointerdown',press);
+$('joyZone').addEventListener('contextmenu',e=>e.preventDefault());
+const joyRadius=68,joyTravel=39;
+function moveJoystick(e){
+ const rect=$('joystick').getBoundingClientRect();
+ const dx=e.clientX-(rect.left+joyRadius),dy=e.clientY-(rect.top+joyRadius),distance=Math.hypot(dx,dy);
+ const scale=distance>joyTravel?joyTravel/distance:1,stickX=dx*scale,stickY=dy*scale;
+ $('joyStick').style.transform=`translate(calc(-50% + ${stickX}px),calc(-50% + ${stickY}px))`;
+ const magnitude=Math.hypot(stickX,stickY)/joyTravel,deadZone=.14;
+ const strength=magnitude<=deadZone?0:(magnitude-deadZone)/(1-deadZone);
+ joystick.x=distance?dx/distance*strength:0;joystick.y=distance?dy/distance*strength:0;
+}
+function releaseJoystick(e){
+ if(e.pointerId!==joystick.pointerId)return;
+ resetJoystick();
+}
+function resetJoystick(){
+ joystick.active=false;joystick.pointerId=null;joystick.x=joystick.y=0;
+ $('joystick').classList.remove('active');$('joyStick').style.transform='translate(-50%,-50%)';
+}
+$('joyZone').addEventListener('pointerdown',e=>{
+ if(joystick.active)return;
+ e.preventDefault();target=null;joystick.active=true;joystick.pointerId=e.pointerId;
+ const zoneElement=$('joyZone'),zone=zoneElement.getBoundingClientRect(),safe=getComputedStyle(zoneElement),safeTop=parseFloat(safe.getPropertyValue('--safe-top'))||0,safeRight=parseFloat(safe.getPropertyValue('--safe-right'))||0,safeBottom=parseFloat(safe.getPropertyValue('--safe-bottom'))||0,safeLeft=parseFloat(safe.getPropertyValue('--safe-left'))||0;
+ const centerX=Math.max(joyRadius+safeLeft,Math.min(innerWidth-joyRadius-safeRight,e.clientX)),centerY=Math.max(joyRadius+safeTop,Math.min(innerHeight-joyRadius-safeBottom,e.clientY));
+ const base=$('joystick');base.style.left=`${centerX-zone.left-joyRadius}px`;base.style.top=`${centerY-zone.top-joyRadius}px`;base.classList.add('active');zoneElement.setPointerCapture(e.pointerId);
+ moveJoystick(e);
 });
-$('touchPad').addEventListener('contextmenu',e=>e.preventDefault());
-const releaseTouch=()=>document.querySelectorAll('#touchPad button').forEach(button=>delete keys[button.dataset.dir]);
-addEventListener('pointerup',releaseTouch);
-addEventListener('pointercancel',releaseTouch);
+addEventListener('pointermove',e=>{if(joystick.active&&e.pointerId===joystick.pointerId)moveJoystick(e)});
+addEventListener('pointerup',releaseJoystick);
+addEventListener('pointercancel',releaseJoystick);
+$('joyZone').addEventListener('lostpointercapture',releaseJoystick);
+addEventListener('blur',()=>{if(joystick.active)releaseJoystick({pointerId:joystick.pointerId})});
 $('touchExplore').addEventListener('pointerdown',e=>{e.preventDefault();if(near)show(near)});
 let cam={x:0,y:0},z=1;
 const point=e=>target={x:e.clientX/z+cam.x,y:e.clientY/z+cam.y};
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);point(e)};c.onpointermove=e=>{if(e.buttons)point(e)};
 function open(title,text,links,go){
- for(const k in keys)delete keys[k];target=null;$('t').textContent=title;$('d').textContent=text;$('l').replaceChildren();
+ for(const k in keys)delete keys[k];resetJoystick();target=null;$('t').textContent=title;$('d').textContent=text;$('l').replaceChildren();
  links.forEach(([n,u])=>{const a=document.createElement('a');a.className='btn';a.textContent=n;a.href=u;a.target='_blank';a.rel='noopener noreferrer';$('l').append(a)});
  const b=document.createElement('button');b.textContent=go||'Keep exploring';b.onclick=()=>$('box').close();$('l').append(b);$('box').showModal();
 }
@@ -131,8 +153,9 @@ function frame(now){
  z=Math.max(.6,Math.min(1,vw/1100),vw/W,vh/H);
  if(!$('box').open){
   let dx=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),dy=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0);
+  if(joystick.x||joystick.y){dx=joystick.x;dy=joystick.y}
   if(dx||dy)target=null;else if(target){dx=target.x-me.x;dy=target.y-me.y;if(Math.hypot(dx,dy)<8){target=null;dx=dy=0}}
-  const m=Math.hypot(dx,dy);if(m){const v=(driving?480:220)*dt,nx=me.x+dx/m*v,ny=me.y+dy/m*v;if(onLand(nx,me.y))me.x=nx;if(onLand(me.x,ny))me.y=ny;me.a=Math.atan2(dy,dx)}
+  const m=Math.hypot(dx,dy);if(m){const v=(driving?480:220)*dt*Math.min(m,1),nx=me.x+dx/m*v,ny=me.y+dy/m*v;if(onLand(nx,me.y))me.x=nx;if(onLand(me.x,ny))me.y=ny;me.a=Math.atan2(dy,dx)}
  }
  cam.x=Math.max(0,Math.min(W-vw/z,me.x-vw/z/2));cam.y=Math.max(0,Math.min(H-vh/z,me.y-vh/z/2));
  x.setTransform(dpr*z,0,0,dpr*z,-cam.x*dpr*z,-cam.y*dpr*z);world(x,t);
@@ -141,7 +164,7 @@ function frame(now){
  places.forEach(p=>{const close=Math.hypot(p.x-me.x,p.y-me.y)<80;if(close)near=p;
   oval(x,p.x,p.y,48+(close?8:0),48+(close?8:0),p.seen?'#22c55e':'#7c3aed');oval(x,p.x,p.y,40,40,'#1d1238');
   x.font='38px system-ui';x.fillStyle='#fff';x.fillText(p.i,p.x,p.y+13);x.font='bold 19px system-ui';x.strokeStyle='#140a2b';x.lineWidth=5;x.strokeText(p.n,p.x,p.y+78);x.fillText(p.n,p.x,p.y+78)});
- const col=$('shirt').value,step=Math.sin(t*12)*5*(target||Object.keys(keys).length?1:0);
+ const col=$('shirt').value,step=Math.sin(t*12)*5*(target||Object.keys(keys).length||joystick.x||joystick.y?1:0);
  const night=(1-Math.cos(t/25))/2;x.fillStyle=`rgba(10,5,45,${night*.5})`;x.fillRect(0,0,W,H);
  if(night>.4)houses.forEach(([a,b,w,h])=>{x.fillStyle='#fde68a';x.fillRect(a-w/2+4,b-h+5,w-8,3)});
  oval(x,me.x,me.y+18,driving?34:16,8,'#0006');x.save();x.translate(me.x,me.y);
@@ -169,7 +192,7 @@ $('hire').onclick=()=>open('🤝 Connect with Bhautik',`${hero}, I’d love to h
 addEventListener('keydown',e=>{if($('box').open)return;const k=e.key.toLowerCase();if(k==='f')car();if(k==='m')snd()});
 $('box').addEventListener('close',()=>{if(!$('make').hidden){hero=$('nm').value.trim()||'Explorer';$('make').hidden=true;audio()}});
 requestAnimationFrame(frame);
-open('🏝️ Bhautik’s DevVerse','Create your character, then walk or drive around the city to discover who I am and what I build.\n\nMove: WASD or arrows, or tap and drag. F: car.\nExplore: press E or the button near a marker.\nGoal: find all 10 places. Grab code orbs on the way!',[],'Start exploring');$('make').hidden=false;
+open('🏝️ Bhautik’s DevVerse','Create your character, then walk or drive around the city to discover who I am and what I build.\n\nMove: WASD or arrows, drag the joystick, or tap and drag on the map. F: car.\nExplore: press E or the button near a marker.\nGoal: find all 10 places. Grab code orbs on the way!',[],'Start exploring');$('make').hidden=false;
 $('box').addEventListener('close',()=>start=performance.now(),{once:true});
 </script>
 </body>
