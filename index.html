@@ -95,13 +95,13 @@ addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
 addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
 document.querySelectorAll('#touchPad button').forEach(button=>{
  const dir=button.dataset.dir;
- const press=e=>{e.preventDefault();target=null;button.setPointerCapture(e.pointerId);keys[dir]=1};
+ const press=e=>{e.preventDefault();target=null;keys[dir]=1};
  button.addEventListener('pointerdown',press);
- const release=e=>{delete keys[dir];if(button.hasPointerCapture&&button.hasPointerCapture(e.pointerId))button.releasePointerCapture(e.pointerId)};
- button.addEventListener('pointerup',release);
- button.addEventListener('pointercancel',release);
- button.addEventListener('lostpointercapture',()=>delete keys[dir]);
 });
+$('touchPad').addEventListener('contextmenu',e=>e.preventDefault());
+const releaseTouch=()=>document.querySelectorAll('#touchPad button').forEach(button=>delete keys[button.dataset.dir]);
+addEventListener('pointerup',releaseTouch);
+addEventListener('pointercancel',releaseTouch);
 $('touchExplore').addEventListener('pointerdown',e=>{e.preventDefault();if(near)show(near)});
 let cam={x:0,y:0},z=1;
 const point=e=>target={x:e.clientX/z+cam.x,y:e.clientY/z+cam.y};
