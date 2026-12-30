@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bhautik’s DevVerse – Open-World Portfolio Game</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#0b5f7a;font:15px/1.5 system-ui,sans-serif;color:#fff}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:fixed;background:#140a2bdd;border:1px solid #a78bfa66;border-radius:14px;padding:8px 14px}
+#stats{top:10px;left:10px}#back{top:10px;right:10px;text-decoration:none;color:#fff}
+button,.btn{font:inherit;font-weight:700;cursor:pointer;border:0;border-radius:99px;padding:10px 18px;background:linear-gradient(135deg,#6d28d9,#9f67ff);color:#fff;text-decoration:none;display:inline-block}
+#land{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#mini{position:fixed;left:10px;bottom:80px;width:150px;height:105px;border-radius:12px;border:1px solid #a78bfa66}
+dialog{margin:auto;width:min(440px,92vw);max-height:85vh;background:#1d1238;color:#fff;border:1px solid #a78bfa;border-radius:20px;padding:24px}
+dialog::backdrop{background:#0008}
+dialog p{margin:10px 0 16px;color:#ddd6fe;white-space:pre-line}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#mission{top:62px;left:10px;max-width:70vw}#bar{position:fixed;right:10px;bottom:80px;display:flex;flex-direction:column;gap:8px}
+#make{display:grid;gap:10px;margin-bottom:16px}#make input,#make select{font:inherit;width:100%;padding:8px;border-radius:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Game map"></canvas>
+<div class="hud" id="stats"></div>
+<a class="hud" id="back" href="Bhautik_Zanzrukiya_Portfolio.html">Portfolio ↗</a>
+<canvas id="mini" width="300" height="210"></canvas>
+<button id="land" hidden></button>
+<div class="hud" id="mission"></div>
+<div id="bar"><button id="car">🚗 Drive (F)</button><button id="snd">🔊 Music (M)</button><button id="hire">🤝 Connect</button></div>
+<dialog id="box"><h2 id="t"></h2><p id="d"></p><div id="make" hidden>
+<label>Your name<input id="nm" maxlength="14" placeholder="Explorer"></label>
+<label>Skin<select id="skin"><option value="#f1c7a3">Light</option><option value="#c68a5e" selected>Medium</option><option value="#7a4a30">Deep</option></select></label>
+<label>Hair<select id="hair"><option value="#1c1410">Black</option><option value="#6b3f22">Brown</option><option value="#d9a441">Blonde</option><option value="#a855f7">Purple</option></select></label>
+<label>Outfit and car<select id="shirt"><option value="#7c3aed">Violet</option><option value="#dc2626">Red</option><option value="#0284c7">Blue</option><option value="#ea580c">Orange</option></select></label></div><div class="row" id="l"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),mx=$('mini').getContext('2d');
+const W=2400,H=1700,G='https://github.com/Bhautik1212';
+const islands=[[520,480,420,300,'Campus Isle'],[1720,500,520,360,'Project City'],[700,1250,500,300,'AI Harbour'],[1820,1280,420,280,'Connect Bay']];
+const P=(x,y,i,n,d,...l)=>({x,y,i,n,d,l,seen:false});
+const places=[
+P(390,420,'👋','Meet Bhautik','I’m a B.Tech CSE student at GSFC University (2023–2027) and an aspiring full-stack developer exploring AI.'),
+P(640,570,'🛠️','Skills Lab','Web: HTML, CSS, JavaScript, React, Next.js, Node.js, Express, MongoDB, SQL\nLanguages: Python, Java, TypeScript, Kotlin\nAlso: Flutter, REST APIs, Git, Generative AI, NLP'),
+P(1450,360,'🏎️','Scylla','Racing analytics platform.',['Visit','https://scylla-plateform.vercel.app']),
+P(1750,300,'🧩','Codexia','Web platform with moderator and admin dashboards.',['Visit','https://codexia-91uz.vercel.app']),
+P(2030,440,'✈️','TripScout','Travel planning platform.',['Visit','https://tripscout-six.vercel.app']),
+P(1700,660,'📄','DocQA','Ask questions about documents with AI.',['Live demo','https://docqa-k5h3.onrender.com/'],['GitHub',G+'/docqa']),
+P(430,1220,'💬','EmotiX','Multimodal AI counselling: text, face, voice and behaviour.',['Live demo','https://emotix-frontend.vercel.app/'],['GitHub',G+'/EmotiX']),
+P(720,1140,'🧬','MediGen AI','Synthetic medical-style images from text. Academic project, not for clinical use.',['Live demo','https://medigen-ai.23bt04200.workers.dev'],['GitHub',G+'/MediGenAI']),
+P(980,1300,'🤖','Nexora AI','Assistant for chat, image generation and translation.',['Live demo','https://nexora-ai-6tjd.vercel.app'],['GitHub',G+'/nexora-ai']),
+P(1820,1270,'🤝','Connect Lighthouse','Let’s build something together!',['GitHub',G],['LinkedIn','https://www.linkedin.com/in/bhautik-zanzrukiya-4b024a3a3'],['Upwork','https://www.upwork.com/freelancers/~01fe79e8c5088eaf18'],['Email','mailto:bhautikzanzrukiya@gmail.com'])];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const houses=[],orbs=[];
+islands.forEach(([a,b,w,h])=>{for(let k=0;k<55;k++){const r=Math.sqrt(rnd())*.82,t=rnd()*6.28,px=a+Math.cos(t)*w*r,py=b+Math.sin(t)*h*r;
+ if(places.every(p=>Math.hypot(p.x-px,p.y-py)>90))houses.push([px,py,16+rnd()*18,18+rnd()*45,`hsl(${200+rnd()*80},55%,${55+rnd()*25}%)`])}});
+houses.sort((a,b)=>a[1]-b[1]);
+const bridges=[[0,1],[0,2],[1,3],[2,3]];
+function onLand(a,b){return islands.some(([p,q,w,h])=>((a-p)/w)**2+((b-q)/h)**2<1)||bridges.some(([i,j])=>{const [p,q]=islands[i],[r,s]=islands[j],u=Math.max(0,Math.min(1,((a-p)*(r-p)+(b-q)*(s-q))/((r-p)**2+(s-q)**2)));return Math.hypot(a-p-u*(r-p),b-q-u*(s-q))<30})}
+while(orbs.length<20){const a=150+rnd()*(W-300),b=150+rnd()*(H-300);if(onLand(a,b))orbs.push({x:a,y:b,got:false})}
+let driving=false,hero='Explorer';
+const me={x:520,y:560,a:0},keys={};let target=null,near=null,score=0,start=0,last=0,won=false;
+addEventListener('keydown',e=>{if($('box').open)return;keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key.toLowerCase()==='e'&&near)show(near)});
+addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
+addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
+let cam={x:0,y:0},z=1;
+const point=e=>target={x:e.clientX/z+cam.x,y:e.clientY/z+cam.y};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);point(e)};c.onpointermove=e=>{if(e.buttons)point(e)};
+function open(title,text,links,go){
+ for(const k in keys)delete keys[k];target=null;$('t').textContent=title;$('d').textContent=text;$('l').replaceChildren();
+ links.forEach(([n,u])=>{const a=document.createElement('a');a.className='btn';a.textContent=n;a.href=u;a.target='_blank';a.rel='noopener noreferrer';$('l').append(a)});
+ const b=document.createElement('button');b.textContent=go||'Keep exploring';b.onclick=()=>$('box').close();$('l').append(b);$('box').showModal();
+}
+function show(p){p.seen=true;open(p.i+' '+p.n,p.d,p.l)}
+$('land').onclick=()=>near&&show(near);
+$('box').onclose=()=>{if(!won&&places.every(p=>p.seen)){won=true;open('🏆 DevVerse explored!',`You found every place in ${Math.round((performance.now()-start)/1000)} seconds and collected ${score}/20 code orbs.\nLike what you saw? Let’s talk.`,[['Email Bhautik','mailto:bhautikzanzrukiya@gmail.com'],['LinkedIn',places[9].l[1][1]]])}};
+const oval=(g,a,b,w,h,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(a,b,w,h,0,0,7);g.fill()};
+function world(g,t){
+ g.fillStyle='#0e7490';g.fillRect(0,0,W,H);
+ g.strokeStyle='#ffffff22';g.lineWidth=3;for(let i=0;i<90;i++){const a=(i*397+t*12)%W,b=i*233%H;g.beginPath();g.arc(a,b,18,.4,2.7);g.stroke()}
+ islands.forEach(([a,b,w,h])=>{oval(g,a,b,w+45,h+45,'#22b8c5');oval(g,a,b,w+12,h+12,'#f4dca6');oval(g,a,b,w-18,h-18,'#4d9a5b')});
+ bridges.forEach(([i,j])=>{for(const [wd,col,dash] of [[46,'#475569',[]],[3,'#fde68a',[18,16]]]){g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(islands[i][0],islands[i][1]);g.lineTo(islands[j][0],islands[j][1]);g.stroke()}});
+ g.setLineDash([]);
+ houses.forEach(([a,b,w,h,col])=>{g.fillStyle='#0004';g.fillRect(a,b-6,w+12,12);g.fillStyle=col;g.fillRect(a-w/2,b-h,w,h);g.fillStyle='#fff9';for(let y=b-h+5;y<b-6;y+=10)g.fillRect(a-w/2+4,y,w-8,3)});
+ g.textAlign='center';g.font='bold 34px system-ui';g.fillStyle='#fff';islands.forEach(([a,b,w,h,n])=>g.fillText(n,a,b-h-58));
+}
+function frame(now){
+ const dt=Math.min((now-last)/1000||0,.05);last=now;const t=now/1000;
+ const dpr=devicePixelRatio||1,vw=innerWidth,vh=innerHeight;
+ if(c.width!==Math.round(vw*dpr)||c.height!==Math.round(vh*dpr)){c.width=Math.round(vw*dpr);c.height=Math.round(vh*dpr)}
+ z=Math.max(.6,Math.min(1,vw/1100),vw/W,vh/H);
+ if(!$('box').open){
+  let dx=(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0),dy=(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0);
+  if(dx||dy)target=null;else if(target){dx=target.x-me.x;dy=target.y-me.y;if(Math.hypot(dx,dy)<8){target=null;dx=dy=0}}
+  const m=Math.hypot(dx,dy);if(m){const v=(driving?480:220)*dt,nx=me.x+dx/m*v,ny=me.y+dy/m*v;if(onLand(nx,me.y))me.x=nx;if(onLand(me.x,ny))me.y=ny;me.a=Math.atan2(dy,dx)}
+ }
+ cam.x=Math.max(0,Math.min(W-vw/z,me.x-vw/z/2));cam.y=Math.max(0,Math.min(H-vh/z,me.y-vh/z/2));
+ x.setTransform(dpr*z,0,0,dpr*z,-cam.x*dpr*z,-cam.y*dpr*z);world(x,t);
+ orbs.forEach(o=>{if(o.got)return;if(Math.hypot(o.x-me.x,o.y-me.y)<34){o.got=true;score++;return}oval(x,o.x,o.y,16,16,'#fde04766');oval(x,o.x,o.y,7+Math.sin(t*4+o.x),8,'#fde047')});
+ near=null;
+ places.forEach(p=>{const close=Math.hypot(p.x-me.x,p.y-me.y)<80;if(close)near=p;
+  oval(x,p.x,p.y,48+(close?8:0),48+(close?8:0),p.seen?'#22c55e':'#7c3aed');oval(x,p.x,p.y,40,40,'#1d1238');
+  x.font='38px system-ui';x.fillStyle='#fff';x.fillText(p.i,p.x,p.y+13);x.font='bold 19px system-ui';x.strokeStyle='#140a2b';x.lineWidth=5;x.strokeText(p.n,p.x,p.y+78);x.fillText(p.n,p.x,p.y+78)});
+ const col=$('shirt').value,step=Math.sin(t*12)*5*(target||Object.keys(keys).length?1:0);
+ const night=(1-Math.cos(t/25))/2;x.fillStyle=`rgba(10,5,45,${night*.5})`;x.fillRect(0,0,W,H);
+ if(night>.4)houses.forEach(([a,b,w,h])=>{x.fillStyle='#fde68a';x.fillRect(a-w/2+4,b-h+5,w-8,3)});
+ oval(x,me.x,me.y+18,driving?34:16,8,'#0006');x.save();x.translate(me.x,me.y);
+ if(driving){x.rotate(me.a);for(const [a,b] of [[-20,-18],[20,-18],[-20,18],[20,18]])oval(x,a,b,9,6,'#111');x.fillStyle=col;x.beginPath();x.roundRect(-34,-18,68,36,12);x.fill();x.fillStyle='#bae6fd';x.fillRect(2,-13,14,26);oval(x,31,-10,4,4,'#fde047');oval(x,31,10,4,4,'#fde047')}
+ else{x.fillStyle='#1e1b4b';x.fillRect(-9,4,7,16+step/2);x.fillRect(2,4,7,16-step/2);x.fillStyle=col;x.beginPath();x.roundRect(-12,-16,24,24,8);x.fill();oval(x,0,-26,12,12,$('skin').value);oval(x,0,-33,13,7,$('hair').value);oval(x,-4,-25,2,2,'#111');oval(x,4,-25,2,2,'#111')}
+ x.restore();x.font='bold 15px system-ui';x.fillStyle='#fff';x.fillText(hero,me.x,me.y-48);
+ const next=places.find(p=>!p.seen);
+ if(next){const g=Math.atan2(next.y-me.y,next.x-me.x);x.save();x.translate(me.x+Math.cos(g)*70,me.y+Math.sin(g)*70);x.rotate(g);x.fillStyle='#fde047';x.beginPath();x.moveTo(16,0);x.lineTo(-8,-11);x.lineTo(-8,11);x.fill();x.restore()}
+ $('mission').textContent=next?`🎯 Mission: visit ${next.n}`:'🏆 All missions complete';
+ $('land').hidden=!near;if(near)$('land').textContent=`Explore ${near.n} (E)`;
+ const seen=places.filter(p=>p.seen).length;
+ $('stats').textContent=`📍 ${seen}/${places.length}  ✨ ${score}/20`;
+ mx.setTransform(.125,0,0,.125,0,0);world(mx,0);places.forEach(p=>oval(mx,p.x,p.y,35,35,p.seen?'#22c55e':'#c084fc'));oval(mx,me.x,me.y,45,45,'#fde047');
+ requestAnimationFrame(frame);
+}
+// original synth soundtrack and sound effects
+let ac,muted=false,beat=0;
+function tone(f,d,v,type='triangle'){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}
+function audio(){if(!ac){ac=new AudioContext();setInterval(()=>{const root=[220,174.6,261.6,196][(beat>>3)%4];tone(root*[1,1.5,2,1.5,2.52,2,1.5,2][beat%8],.3,.04);if(beat%4===0)tone(root/2,.8,.07,'sine');beat++},240)}ac.resume()}
+let lastScore=0,found=0;setInterval(()=>{const n=places.filter(p=>p.seen).length;if(score>lastScore)tone(1320,.2,.1,'sine');if(n>found)[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.3,.1),i*100));lastScore=score;found=n},150);
+function car(){driving=!driving;$('car').textContent=driving?'🚶 Walk (F)':'🚗 Drive (F)'}
+function snd(){muted=!muted;$('snd').textContent=muted?'🔇 Music (M)':'🔊 Music (M)'}
+$('car').onclick=car;$('snd').onclick=()=>{audio();snd()};
+$('hire').onclick=()=>open('🤝 Connect with Bhautik',`${hero}, I’d love to hear what you think, or what we could build together.`,[['Send a message',`mailto:bhautikzanzrukiya@gmail.com?subject=${encodeURIComponent('Hello from DevVerse – '+hero)}`],...places[9].l.slice(0,3)]);
+addEventListener('keydown',e=>{if($('box').open)return;const k=e.key.toLowerCase();if(k==='f')car();if(k==='m')snd()});
+$('box').addEventListener('close',()=>{if(!$('make').hidden){hero=$('nm').value.trim()||'Explorer';$('make').hidden=true;audio()}});
+requestAnimationFrame(frame);
+open('🏝️ Bhautik’s DevVerse','Create your character, then walk or drive around the city to discover who I am and what I build.\n\nMove: WASD or arrows, or tap and drag. F: car.\nExplore: press E or the button near a marker.\nGoal: find all 10 places. Grab code orbs on the way!',[],'Start exploring');$('make').hidden=false;
+$('box').addEventListener('close',()=>start=performance.now(),{once:true});
+</script>
+</body>
+</html>
